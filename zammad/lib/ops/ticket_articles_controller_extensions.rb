@@ -12,8 +12,11 @@ module Ops::TicketArticlesControllerExtensions
       user: current_user,
     ).valid!
 
-    Ops::ArticleHiddenByAgent.apply!(article, current_user, params[:ops_hidden_by_agent])
+    # the flag and the visibility change land together, or neither does
+    ActiveRecord::Base.transaction do
+      Ops::ArticleHiddenByAgent.apply!(article, current_user, params[:ops_hidden_by_agent])
 
-    super
+      super
+    end
   end
 end
