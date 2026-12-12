@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Local development only: runs docker compose for a Backoffice started by dev/up, as its own project
 # ops-backoffice-<instance> with the settings in .env.<instance>. Its database is ops_backoffice_<instance>_development
-# in the portal's Postgres on localhost:5432, see docker-compose.ops-postgres.yml.
+# in the portal's Postgres on localhost:5432, see docker-compose.ops-postgres.yml. In an environment of the portal's
+# bin/worktree the instance has the environment in it, e.g. malacky-admin-home, with a project and database of its own.
 #
 #   dev/compose malacky up -d      # start it again, e.g. every day
 #   dev/compose malacky logs -f zammad-railsserver

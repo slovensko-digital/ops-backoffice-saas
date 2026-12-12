@@ -10,6 +10,8 @@
 #   - Backoffice on http://<instance>.localhost:<8080 + slot>, a host name of its own, cookies ignore ports
 #   - Mailpit on http://localhost:<8025 + slot>
 # Run it again after changing a value, it recreates the containers, the init sets the webhooks again.
+# In an environment of the portal's bin/worktree, bin/ops passes an instance with the environment in it, e.g.
+# malacky-admin-home: http://malacky-admin-home.localhost:8081, the same ports as malacky.
 # Then use dev/compose <instance> ..., e.g. dev/compose malacky up -d.
 set -euo pipefail
 cd "$(dirname "$0")/.."
