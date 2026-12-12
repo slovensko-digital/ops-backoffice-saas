@@ -35,7 +35,7 @@ dev/up malacky 1 Malacky 22 1 <api token> <webhook secret>
 **Wipe it together with the portal.** `down -v` removes its volumes, but its database (and with it the tickets) stays in the portal's Postgres until you drop it. After a portal reset the issue ids start at 300300 again. Creating `OPS-300300` in a Backoffice that still has it fails with "Please contact your administrator" (a duplicate ticket number in its log), and the Connector job in the portal's GoodJob keeps failing. The portal's `bin/ops reset` wipes the portal, Triage and every Backoffice together, then run `bin/activate-seeded-municipalities` there. Wipe a Backoffice alone, without the portal, only together with the portal's cache of its users, or the Connector sends user ids the new Backoffice doesn't have (`Invalid value for param 'customer_id'`), e.g. for Malacky:
 
 ```
-cd ../ops-portal && bin/rails runner 'Connector::Tenant.find_by!(name: "Malacky").users.destroy_all'
+cd ../portal && bin/rails runner 'Connector::Tenant.find_by!(name: "Malacky").users.destroy_all'
 ```
 
 ### On its own
