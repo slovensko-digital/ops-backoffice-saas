@@ -4,7 +4,7 @@
 
 ### Next to the local portal
 
-Run one Backoffice per PRO responsible subject of the local portal, e.g. Malacky and Trnava, to click through a hand-off from one Backoffice to the other. The portal's `bin/activate-seeded-municipalities` activates them as PRO and prints the command that starts each one, see "Local Backoffice" in the [ops-portal README](https://github.com/slovensko-digital/ops-portal#local-backoffice):
+Run one Backoffice per PRO responsible subject of the local portal, e.g. Malacky and Trnava, to click through a hand-off from one Backoffice to the other. The portal's `bin/ops up` starts them next to Triage, `bin/ops reset` wipes them, and `bin/activate-seeded-municipalities` activates them as PRO, see "Run the stack locally" in the [ops-portal README](https://github.com/slovensko-digital/ops-portal#run-the-stack-locally). They use `dev/up` and `dev/compose` from here, with the portal ids in the portal's `config/local_backoffices.yml`:
 
 ```
 dev/up malacky 1 Malacky 22 1 <api token> <webhook secret>
@@ -21,24 +21,21 @@ dev/up malacky 1 Malacky 22 1 <api token> <webhook secret>
 - The first start runs `zammad-init` and takes a few minutes.
 - No OPS sample tickets, only Zammad's welcome ticket and the portal's tickets. `dev/setup.rb` gives the admin the Incoming group and the role "Správca podnetov pre OPS" on every start, which the sample tickets did.
 - The Backoffice calls the portal on the host at `http://host.docker.internal:3000`.
+- Its database is `ops_backoffice_<instance>_development` in the portal's Postgres, next to the portal's and Triage's (`postgresql://ops:ops@localhost:5432/ops_backoffice_malacky_development`). `dev/compose` loads `docker-compose.ops-postgres.yml`, which leaves out `zammad-postgresql`, so start the portal's Postgres first (`bin/ops up` does). `zammad-init` creates the database on the first start.
 
 | Command | When |
 |---|---|
 | `dev/up <instance> <slot> ...` | the first start, and whenever the portal's values change (e.g. after a portal reset). Writes `.env.<instance>`, then runs `dev/compose <instance> up -d --build --force-recreate` |
 | `dev/compose <instance> up -d` | every day |
-| `dev/compose <instance> logs -f zammad-railsserver` | any other docker compose command, `dev/compose` adds the project `ops-backoffice-<instance>` and `--env-file .env.<instance>` |
-| `dev/compose <instance> down -v` | to wipe it |
+| `dev/compose <instance> logs -f zammad-railsserver` | any other docker compose command, `dev/compose` adds the project `ops-backoffice-<instance>`, `--env-file .env.<instance>` and `docker-compose.ops-postgres.yml` |
+| `dev/compose <instance> down -v`, then drop its database | to wipe it, e.g. `psql postgresql://ops:ops@localhost:5432/postgres -c 'DROP DATABASE ops_backoffice_malacky_development WITH (FORCE)'` |
 
-**Reset it with `-v`, together with the portal.** `down` without `-v` keeps the database volume, and with it the tickets. After a portal reset the issue ids start at 300300 again. Creating `OPS-300300` in a Backoffice that still has it fails with "Please contact your administrator" (a duplicate ticket number in its log), and the Connector job in the portal's GoodJob keeps failing. Wipe every Backoffice when you reset the portal:
+**In an environment of the portal's `bin/worktree`** ("Work on several branches at once" in the [ops-portal README](https://github.com/slovensko-digital/ops-portal#work-on-several-branches-at-once)) the instance has the environment's name in it, e.g. `malacky-admin-home` for the environment `admin-home`: `bin/ops` runs `dev/up malacky-admin-home 1 ...`, so it gets `.env.malacky-admin-home`, the project `ops-backoffice-malacky-admin-home`, the database `ops_backoffice_malacky_admin_home_development` and http://malacky-admin-home.localhost:8081, on the same ports as `malacky`. One environment runs at a time, `bin/ops up` stops the others' Backoffices. `bin/worktree rm` removes its containers, volumes, images, database and `.env.<instance>`. To change the Backoffice together with the portal, `bin/worktree new <branch> --backoffice`, or `bin/worktree add backoffice` later, makes a worktree of this repo on the portal's branch, then `bin/ops up --build` there.
 
-```
-dev/compose malacky down -v && dev/compose trnava down -v
-```
-
-Then run the portal's `bin/activate-seeded-municipalities` and the `dev/up` commands it prints. Wipe a Backoffice alone, without the portal, only together with the portal's cache of its users, or the Connector sends user ids the new Backoffice doesn't have (`Invalid value for param 'customer_id'`), e.g. for Malacky:
+**Wipe it together with the portal.** `down -v` removes its volumes, but its database (and with it the tickets) stays in the portal's Postgres until you drop it. After a portal reset the issue ids start at 300300 again. Creating `OPS-300300` in a Backoffice that still has it fails with "Please contact your administrator" (a duplicate ticket number in its log), and the Connector job in the portal's GoodJob keeps failing. The portal's `bin/ops reset` wipes the portal, Triage and every Backoffice together, then run `bin/activate-seeded-municipalities` there. Wipe a Backoffice alone, without the portal, only together with the portal's cache of its users, or the Connector sends user ids the new Backoffice doesn't have (`Invalid value for param 'customer_id'`), e.g. for Malacky:
 
 ```
-cd ../ops-portal && bin/rails runner 'Connector::Tenant.find_by!(name: "Malacky").users.destroy_all'
+cd ../portal && bin/rails runner 'Connector::Tenant.find_by!(name: "Malacky").users.destroy_all'
 ```
 
 ### On its own
@@ -47,7 +44,7 @@ cd ../ops-portal && bin/rails runner 'Connector::Tenant.find_by!(name: "Malacky"
 docker compose up -d --build
 ```
 
-Backoffice on http://127.0.0.1:8081 and Mailpit on http://localhost:8026, the same ports as slot 1. Settings come from `.env.sample`, put local overrides into `.env`. After changing `.env`, run `docker compose up -d --force-recreate`, the init sets the webhooks again with the new values.
+Backoffice on http://127.0.0.1:8081 and Mailpit on http://localhost:8026, the same ports as slot 1. It has its own `zammad-postgresql`, not the portal's Postgres. Settings come from `.env.sample`, put local overrides into `.env`. After changing `.env`, run `docker compose up -d --force-recreate`, the init sets the webhooks again with the new values.
 
 ### Both ways
 
@@ -81,14 +78,18 @@ See `./exec_all.sh --help`
 
 ## Deploy action
 
-All environments are deployed via manual `workflow_dispatch` on their GitHub actions. See `Actions` -> `(left menu)` -> `(corresponding deploy action)` -> `Run workflow` -> `Run workflow`.
+Deploy with the `Deploy to DEV` or `Deploy to PROD` action: `Actions` -> `(left menu)` -> `Deploy to DEV` / `Deploy to PROD` -> `Run workflow`, pick a town or `all` -> `Run workflow`.
 
-PROD deployments can only be triggered on the `main` branch. DEV deployments can be run on any branch.
+`Deploy to PROD` runs only from the `main` branch. `Deploy to DEV` can be run from any branch.
+
+Both build the images of the chosen towns once, in one job (`build.yml`), then deploy the towns, at most 3 at a time, with `kamal deploy -P`. `all` means every `config/deploy.<stage>_*.yml`. Each town keeps its own image (`sd/ops-backoffice-<town>`), because Kamal requires the image's `service` label to match the destination; only the label differs between them.
+
+A deploy boots the Redis accessory only when its container does not exist yet, so a running Redis is not restarted. After changing the accessory's config (e.g. its image), run `kamal accessory reboot redis -d <destination>` yourself.
 
 
 ## New deployment
 
-We are using Kamal for deployment. Each deployment needs its own `destination`. File `config/deploy.<destination>.yml` must be created - take other existing configs as example. To make deploy possible from github action, create also `.github/workflows/<env>_<destination>_deploy.yml`.
+We are using Kamal for deployment. Each deployment needs its own `destination`. File `config/deploy.<destination>.yml` must be created - take other existing configs as example. To make deploy possible from github action, add the destination to the options in `dev_deploy.yml` or `prod_deploy.yml`; `all` picks up the new config on its own, and the deploy reads the URL from its `proxy.host`.
 
 ### GitHub Environment secrets and variables
 
@@ -180,9 +181,7 @@ new_backoffice_data = {
 
 ### Deploy!
 
-Use the created GitHub action to deploy to the new destination.
-
-Note: *workflow_dispatch GitHub Action is only available if it is located in the main branch.*
+Run `Deploy to DEV` or `Deploy to PROD` with the new destination. The action offers it only once the new option is on the `main` branch.
 
 ### Reindex Elastic
 
